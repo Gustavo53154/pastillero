@@ -11,9 +11,9 @@
  *   Servos módulos 1, 2, 3 ... D2, D3, D4
  *   DHT22 / AM2302 ........... D25 (pull-up 10k a 5V)
  *   Buzzer ................... D26
- *   ZA620_M5 (Serial1) ....... TXD -> D19 (RX1), RXD <- D18 (TX1) con divisor 1k/2k
+ *   ZA620_M5 (Serial1) ....... TXD -> D19 (RX1), RXD <- D18 (TX1) directo, colector abierto
  *   ESP32 (Serial2) ....... ESP GPIO5 (TX) -> D17 (RX2)
- *                              D16 (TX2) -> divisor 1k/2k -> ESP GPIO4 (RX)
+ *                              D16 (TX2) -> ESP GPIO4 (RX) directo, colector abierto
  *
  * Protocolo con el ESP32 (líneas de texto terminadas en '\n', 57600 baudios):
  *   ESP32 -> Mega                              Mega -> ESP32
@@ -45,6 +45,7 @@
 #include <Adafruit_SSD1306.h>
 #include <Adafruit_Fingerprint.h>
 #include "DHT.h"
+#include "LineaAbierta.h"
 
 // ============================================================================
 // Ajustes
@@ -64,8 +65,9 @@ const uint8_t BUZZER_PIN = 26;
 #define SCREEN_HEIGHT 64
 #define OLED_ADDR 0x3C
 
-#define FP_SERIAL Serial1
-#define ESP_SERIAL Serial2
+// TX en colector abierto (sin resistencias): D18 = PD3, D16 = PH1
+LineaAbierta FP_SERIAL(Serial1, DDRD, PORTD, 3, UCSR1B, TXEN1);
+LineaAbierta ESP_SERIAL(Serial2, DDRH, PORTH, 1, UCSR2B, TXEN2);
 const uint32_t ESP_BAUD = 57600;
 const uint32_t FP_BAUDS[] = {57600, 115200, 9600, 19200, 38400};
 
@@ -178,7 +180,7 @@ String posiciones() {
 bool iniciarHuella() {
   for (uint8_t i = 0; i < sizeof(FP_BAUDS) / sizeof(FP_BAUDS[0]); i++) {
     FP_SERIAL.end();
-    finger.begin(FP_BAUDS[i]);
+    FP_SERIAL.begin(FP_BAUDS[i]);
     delay(200);
     for (uint8_t k = 0; k < 3; k++) {
       if (finger.verifyPassword()) {
@@ -389,6 +391,7 @@ void leerUsb() {
 // ============================================================================
 void setup() {
   Serial.begin(115200);
+  iniciarTimerLineas();
   ESP_SERIAL.begin(ESP_BAUD);
   pinMode(BUZZER_PIN, OUTPUT);
   digitalWrite(BUZZER_PIN, LOW);
@@ -408,6 +411,9 @@ void setup() {
 
   pantalla("INICIANDO...", "Buscando sensor", "de huella");
   fpOk = iniciarHuella();
+  // ALTA = hay pull-up a 3,3 V en el RXD del sensor (necesario sin resistencias)
+  Serial.print(F("Linea D18 en reposo: "));
+  Serial.println(digitalRead(18) ? F("ALTA") : F("BAJA"));
   if (!fpOk) {
     pantalla("ERROR HUELLA", "ZA620 sin respuesta", "Revise RXD/TXD/VCC");
     delay(2000);

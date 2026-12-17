@@ -18,6 +18,7 @@
 // epoch en milisegundos
 #define ARDUINOJSON_USE_LONG_LONG 1
 #include <WiFi.h>
+#include <driver/gpio.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
@@ -28,7 +29,7 @@
 
 #define FW_VERSION "1.0.0"
 
-const int MEGA_RX = 4; // recibe de Mega D16 (con divisor)
+const int MEGA_RX = 4; // recibe de Mega D16 (directo; el Mega transmite en colector abierto)
 const int MEGA_TX = 5; // envía a Mega D17
 const uint32_t MEGA_BAUD = 57600;
 HardwareSerial Mega(1);
@@ -156,6 +157,7 @@ bool waitMega(const char *prefix, unsigned long timeoutMs, String &out) {
 }
 
 bool megaCmd(const String &cmd, const char *reply, unsigned long timeoutMs, String &out) {
+  Mega.print('\n');  // descarta el ruido que haya quedado en la línea
   Mega.print(cmd);
   Mega.print('\n');
   bool ok = waitMega(reply, timeoutMs, out);
@@ -617,12 +619,15 @@ void connectWiFi() {
 void setup() {
   Serial.begin(115200);
   Mega.begin(MEGA_BAUD, SERIAL_8N1, MEGA_RX, MEGA_TX);
+  // El Mega solo baja la línea; este pull-up la sube a 3,3 V
+  gpio_pullup_en((gpio_num_t)MEGA_RX);
   delay(300);
   Serial.println("Dispensador ESP32 " FW_VERSION);
   if (!LittleFS.begin(true)) Serial.println("[fs] LittleFS no disponible");
   loadSnapshot();
   for (int i = 0; i < 4; i++) shown[i] = "\x01";
   String r;
+  while (Mega.available()) Mega.read();  // ruido del arranque
   if (megaCmd("P", "PONG|", 2000, r)) handleTelemetry(r);
   else Serial.println("[mega] no responde (revise D16/D17 y GND)");
   connectWiFi();

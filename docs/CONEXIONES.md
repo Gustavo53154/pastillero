@@ -7,17 +7,11 @@ Arduino Mega 2560 = hardware. ESP32 = WiFi y Convex. Los dos hablan por UART a 5
 | ESP32 | Arduino Mega | Nota |
 |---|---|---|
 | GPIO5 (TX) | D17 (RX2) | Directo (3,3 V lo lee bien el Mega) |
-| GPIO4 (RX) | D16 (TX2) | **Con divisor**: D16 → 1 kΩ → GPIO4, y 2 kΩ de GPIO4 a GND |
+| GPIO4 (RX) | D16 (TX2) | Directo: el Mega transmite en colector abierto |
 | GND | GND | Obligatorio |
 | VIN | 5V | O alimenta el ESP32 por su USB. Si se reinicia al conectar WiFi, usa una fuente de 5 V aparte (GND unido) |
 
-```
-Mega D16 ──[1 kΩ]──┬── ESP32 GPIO4
-                   │
-                 [2 kΩ]
-                   │
-                  GND
-```
+No hacen falta resistencias: el programa del Mega (`firmware/mega/LineaAbierta.h`) nunca pone 5 V en D16 ni en D18; solo baja la línea a GND o la suelta, y el receptor la sube a 3,3 V. Con otro programa en el Mega estos cables directos **pueden dañar** el ESP32 o el sensor.
 
 La placa es un ESP32 clásico (ESP32-D0WD-V3, no un C3): GPIO4 y GPIO5 suelen venir marcados como D4 y D5. No uses GPIO6 a GPIO11 (memoria flash).
 
@@ -26,7 +20,7 @@ La placa es un ESP32 clásico (ESP32-D0WD-V3, no un C3): GPIO4 y GPIO5 suelen ve
 | ZA620_M5 | Arduino Mega |
 |---|---|
 | TXD | D19 (RX1) |
-| RXD | D18 (TX1), con divisor 1 kΩ / 2 kΩ (igual que arriba) |
+| RXD | D18 (TX1), directo (colector abierto) |
 | VCC | 3,3 V (según la hoja de datos de tu módulo) |
 | GND | GND |
 
