@@ -1,6 +1,6 @@
 # Dispensador de medicamentos
 
-Web (React + Convex, en Vercel) y firmware (Arduino Mega 2560 + ESP32-C3) de un dispensador de pastillas con huella digital.
+Web (React + Convex, en Vercel) y firmware (Arduino Mega 2560 + ESP32) de un dispensador de pastillas con huella digital.
 
 ## Cómo funciona
 
@@ -23,7 +23,7 @@ convex/            Backend (base de datos, permisos, API del dispositivo)
 src/               Web (React)
 tests/             Pruebas del backend (npm test)
 firmware/mega/     Sketch del Arduino Mega 2560
-firmware/esp32c3/  Sketch del ESP32-C3 (copia secrets.example.h a secrets.h)
+firmware/esp32c3/  Sketch del ESP32 (copia secrets.example.h a secrets.h)
 docs/CONEXIONES.md Esquema de conexiones
 ```
 

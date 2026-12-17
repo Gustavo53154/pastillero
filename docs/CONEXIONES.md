@@ -1,25 +1,25 @@
 # Conexiones del dispensador
 
-Arduino Mega 2560 = hardware. ESP32-C3 = WiFi y Convex. Los dos hablan por UART a 57600 baudios.
+Arduino Mega 2560 = hardware. ESP32 = WiFi y Convex. Los dos hablan por UART a 57600 baudios.
 
-## ESP32-C3 ↔ Arduino Mega
+## ESP32 ↔ Arduino Mega
 
-| ESP32-C3 | Arduino Mega | Nota |
+| ESP32 | Arduino Mega | Nota |
 |---|---|---|
 | GPIO5 (TX) | D17 (RX2) | Directo (3,3 V lo lee bien el Mega) |
 | GPIO4 (RX) | D16 (TX2) | **Con divisor**: D16 → 1 kΩ → GPIO4, y 2 kΩ de GPIO4 a GND |
 | GND | GND | Obligatorio |
-| 5V | 5V | O alimenta el ESP32-C3 por su USB. Si se reinicia al conectar WiFi, usa una fuente de 5 V aparte (GND unido) |
+| VIN | 5V | O alimenta el ESP32 por su USB. Si se reinicia al conectar WiFi, usa una fuente de 5 V aparte (GND unido) |
 
 ```
-Mega D16 ──[1 kΩ]──┬── ESP32-C3 GPIO4
+Mega D16 ──[1 kΩ]──┬── ESP32 GPIO4
                    │
                  [2 kΩ]
                    │
                   GND
 ```
 
-No uses en el ESP32-C3 los pines GPIO2, GPIO8 y GPIO9 (arranque) ni GPIO18/19 (USB).
+La placa es un ESP32 clásico (ESP32-D0WD-V3, no un C3): GPIO4 y GPIO5 suelen venir marcados como D4 y D5. No uses GPIO6 a GPIO11 (memoria flash).
 
 ## Huella ZA620_M5 ↔ Mega (Serial1)
 
@@ -44,7 +44,7 @@ No uses en el ESP32-C3 los pines GPIO2, GPIO8 y GPIO9 (arranque) ni GPIO18/19 (U
 ## Alimentación (importante)
 
 - **Servos:** 3 servos pueden pedir más de 1 A. Aliméntalos con una fuente de 5 V aparte (por ejemplo 5 V / 3 A). Une su GND con el GND del Mega. Del Mega solo sale el cable de señal.
-- **Todas las tierras (GND) unidas:** Mega, ESP32-C3, fuente de servos y sensores.
+- **Todas las tierras (GND) unidas:** Mega, ESP32, fuente de servos y sensores.
 
 ## Servos: 7 pastillas por módulo
 

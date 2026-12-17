@@ -4,7 +4,7 @@
  * El Mega maneja: huella ZA620_M5, OLED, 3 servos, buzzer y DHT22.
  * Las pastillas caen por una rampa (no hay solenoide ni compuerta).
  * Las decisiones (a quién entregar, cuántas pastillas) las toma Convex a
- * través del ESP32-C3, que se conecta por Serial2.
+ * través del ESP32, que se conecta por Serial2.
  *
  * Conexiones:
  *   OLED SSD1306 I2C ......... SDA D20, SCL D21
@@ -12,7 +12,7 @@
  *   DHT22 / AM2302 ........... D25 (pull-up 10k a 5V)
  *   Buzzer ................... D26
  *   ZA620_M5 (Serial1) ....... TXD -> D19 (RX1), RXD <- D18 (TX1) con divisor 1k/2k
- *   ESP32-C3 (Serial2) ....... ESP GPIO5 (TX) -> D17 (RX2)
+ *   ESP32 (Serial2) ....... ESP GPIO5 (TX) -> D17 (RX2)
  *                              D16 (TX2) -> divisor 1k/2k -> ESP GPIO4 (RX)
  *
  * Protocolo con el ESP32 (líneas de texto terminadas en '\n', 57600 baudios):

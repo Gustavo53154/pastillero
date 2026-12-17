@@ -1,13 +1,13 @@
 /*
- * DISPENSADOR - ESP32-C3 (WiFi + Convex)
+ * DISPENSADOR - ESP32 (WiFi + Convex)
  *
  * Se conecta a la red WiFi, habla con Convex por HTTPS y le dice al Arduino
  * Mega qué hacer (pantalla, entregar pastillas, registrar huellas).
  *
  * Conexiones con el Mega (Serial2 del Mega, 57600 baudios):
- *   ESP32-C3 GPIO5 (TX)  ->  Mega D17 (RX2)
- *   ESP32-C3 GPIO4 (RX)  <-  Mega D16 (TX2) con divisor 1k (serie) / 2k (a GND)
- *   GND común, y el ESP32-C3 alimentado por su pin 5V (o USB)
+ *   ESP32 GPIO5 (TX)  ->  Mega D17 (RX2)
+ *   ESP32 GPIO4 (RX)  <-  Mega D16 (TX2) con divisor 1k (serie) / 2k (a GND)
+ *   GND común, y el ESP32 alimentado por su pin 5V (o USB)
  *
  * Placa en Arduino IDE: "ESP32C3 Dev Module" (core esp32 de Espressif 3.x).
  * Activa "USB CDC On Boot: Enabled" para ver los mensajes por el USB.
@@ -15,7 +15,8 @@
  *
  * Copia secrets.example.h como secrets.h y completa CONVEX_URL y DEVICE_KEY.
  */
-#define ARDUINOJSON_USE_LONG_LONG 1 // epoch en milisegundos
+// epoch en milisegundos
+#define ARDUINOJSON_USE_LONG_LONG 1
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <HTTPClient.h>
@@ -617,7 +618,7 @@ void setup() {
   Serial.begin(115200);
   Mega.begin(MEGA_BAUD, SERIAL_8N1, MEGA_RX, MEGA_TX);
   delay(300);
-  Serial.println("Dispensador ESP32-C3 " FW_VERSION);
+  Serial.println("Dispensador ESP32 " FW_VERSION);
   if (!LittleFS.begin(true)) Serial.println("[fs] LittleFS no disponible");
   loadSnapshot();
   for (int i = 0; i < 4; i++) shown[i] = "\x01";

@@ -1,7 +1,7 @@
 # Dispensador de medicamentos — guía para continuar
 
 Este repositorio ya trae el backend (Convex), la web (React + Vite) y el firmware
-(Arduino Mega 2560 + ESP32-C3). Se preparó en otra sesión, donde **no** se pudo:
+(Arduino Mega 2560 + ESP32). Se preparó en otra sesión, donde **no** se pudo:
 - conectar a una cuenta de Convex (no hubo login ni deployment),
 - compilar el firmware (no se pudieron descargar los cores de Arduino/ESP32).
 
@@ -46,7 +46,7 @@ y 9 pruebas de punta a punta del backend con `convex-test` (`npm test`).
      misma clave de Convex. El WiFi ya está: Torres / 12345678.
    - Compila y corrige lo que falle (nunca se compiló):
      `arduino-cli compile -b arduino:avr:mega firmware/mega`
-     `arduino-cli compile -b esp32:esp32:esp32c3 --board-options CDCOnBoot=cdc firmware/esp32c3`
+     `arduino-cli compile -b esp32:esp32:esp32 firmware/esp32c3`
    - Sube con `arduino-cli upload -p <puerto> -b <fqbn> <carpeta>`.
 
 ## Usuarios de prueba (seed con demo)
