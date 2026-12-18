@@ -66,8 +66,8 @@ const uint8_t BUZZER_PIN = 26;
 #define OLED_ADDR 0x3C
 
 // TX en colector abierto (sin resistencias): D18 = PD3, D16 = PH1
-LineaAbierta FP_SERIAL(Serial1, DDRD, PORTD, 3, UCSR1B, TXEN1);
-LineaAbierta ESP_SERIAL(Serial2, DDRH, PORTH, 1, UCSR2B, TXEN2);
+LineaAbierta FP_SERIAL(Serial1, DDRD, PORTD, 3, UCSR1A, UCSR1B, UCSR1C, UBRR1H, UBRR1L);
+LineaAbierta ESP_SERIAL(Serial2, DDRH, PORTH, 1, UCSR2A, UCSR2B, UCSR2C, UBRR2H, UBRR2L);
 const uint32_t ESP_BAUD = 57600;
 const uint32_t FP_BAUDS[] = {57600, 115200, 9600, 19200, 38400};
 
