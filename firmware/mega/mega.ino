@@ -399,6 +399,7 @@ void setup() {
   Wire.begin();
   Wire.setClock(400000);
   oledOk = display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
+  display.setRotation(2);  // pantalla montada al revés: girar 180°
   if (!oledOk) Serial.println(F("OLED no encontrada en 0x3C"));
   pantalla("INICIANDO...", "Dispensador 3 mod");
 
