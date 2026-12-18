@@ -364,6 +364,8 @@ bool megaDispense(int a, int b, int c, int delivered[3], int positions[3]) {
   return true;
 }
 
+void processFingerResult(JsonVariantConst out);
+
 void handleFingerOnline(int fingerId) {
   JsonDocument args, out;
   args["fingerId"] = fingerId;
@@ -377,6 +379,11 @@ void handleFingerOnline(int fingerId) {
     }
     return;
   }
+  processFingerResult(out);
+}
+
+/** Muestra el mensaje del servidor y, si toca, entrega (con huella o sin huella). */
+void processFingerResult(JsonVariantConst out) {
   String action = out["action"] | "";
   showMessage(out["lines"].as<JsonArrayConst>(), 4000);
   if (action != "dispense") {
@@ -568,6 +575,8 @@ void poll() {
     JsonArrayConst lines = scr["lines"].as<JsonArrayConst>();
     for (int i = 0; i < 4; i++) scrLines[i] = i < (int)lines.size() ? String((const char *)(lines[i] | "")) : "";
   }
+  // Huellero deshabilitado: el servidor manda la entrega directamente
+  if (!out["dispense"].isNull()) processFingerResult(out["dispense"]);
   for (JsonObjectConst c : out["commands"].as<JsonArrayConst>()) runCommand(c);
 }
 

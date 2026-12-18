@@ -97,6 +97,40 @@ describe("dispensador", () => {
     await expect(ramos.query(api.schedules.forPatient, { patientId: luis.id })).rejects.toThrow();
   });
 
+  test("huellero deshabilitado: el token habilita la entrega sin huella", async () => {
+    const t = await seeded();
+    const admin = await login(t, "10000001", "Admin12345");
+    const luis = await login(t, "30000002", "Paciente12345"); // sin huella registrada
+    // Con el huellero habilitado se exige la huella
+    await expect(luis.mutation(api.sessions.start, { purpose: "dia" })).rejects.toThrow(/huella/);
+
+    await admin.mutation(api.sessions.setFingerDisabled, { disabled: true });
+    expect((await luis.query(api.tracking.deviceStatus, {})).fingerDisabled).toBe(true);
+    await expect(luis.mutation(api.sessions.setFingerDisabled, { disabled: false })).rejects.toThrow();
+    await expect(luis.mutation(api.sessions.start, { purpose: "registro" })).rejects.toThrow(/deshabilitado/);
+
+    const sid = await luis.mutation(api.sessions.start, { purpose: "dia" });
+    const { token } = await tokenOnOled(t);
+    expect((await luis.mutation(api.sessions.submitToken, { sessionId: sid, token: "000" })).ok).toBe(false);
+    const ok = await luis.mutation(api.sessions.submitToken, { sessionId: sid, token });
+    expect(ok.ok).toBe(true);
+    expect((await luis.query(api.sessions.mine, {}))!.status).toBe("sin_huella");
+
+    // el dispositivo recibe la entrega en el siguiente poll, sin huella
+    const p = await t.mutation(api.device.poll, { key: KEY });
+    expect(p.dispense?.action).toBe("dispense");
+    if (p.dispense?.action !== "dispense") return;
+    expect(p.dispense.counts).toEqual([0, 2, 3]); // todo lo que falta hoy
+    await t.mutation(api.device.dispenseResult, { key: KEY, dispenseId: p.dispense.dispenseId, delivered: [0, 2, 3], positions: [0, 2, 3] });
+    expect((await luis.query(api.sessions.mine, {}))!.status).toBe("listo");
+    expect((await luis.query(api.tracking.myToday, {})).remaining).toBe(0);
+    // un segundo poll no entrega otra vez
+    expect((await t.mutation(api.device.poll, { key: KEY })).dispense).toBeUndefined();
+
+    await admin.mutation(api.sessions.setFingerDisabled, { disabled: false });
+    expect((await luis.query(api.tracking.deviceStatus, {})).fingerDisabled).toBe(false);
+  });
+
   test("registro de huella, modo rápido (se acumulan) y dosis del día", async () => {
     const t = await seeded();
     const { u: luis, fingerId } = await enroll(t, "30000002", "Paciente12345");

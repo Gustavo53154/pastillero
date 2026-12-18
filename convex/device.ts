@@ -5,7 +5,7 @@
  * { "path": "device:poll", "args": { "key": "...", ... }, "format": "json" }.
  * Cada llamada lleva la clave del dispositivo (variable de entorno DEVICE_KEY).
  */
-import { v } from "convex/values";
+import { v, type Infer } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Doc, Id } from "./_generated/dataModel";
@@ -41,6 +41,16 @@ function checkKey(key: string) {
 const vLines = v.array(v.string());
 const screen = (...lines: string[]) => lines.slice(0, 4).map((l) => oled(l));
 
+const vFingerResult = v.union(
+  v.object({
+    action: v.literal("dispense"),
+    dispenseId: v.id("dispenses"),
+    counts: v.array(v.number()), // pastillas por módulo [M1, M2, M3]
+    lines: vLines,
+  }),
+  v.object({ action: v.literal("message"), lines: vLines, beep: v.number() }),
+);
+
 // ---------------------------------------------------------------------------
 // poll: latido + pantalla de la sesión activa + comandos pendientes
 // ---------------------------------------------------------------------------
@@ -63,6 +73,8 @@ export const poll = mutation({
       v.null(),
       v.object({ lines: vLines, expiresAt: v.number() }), // "{s}" = segundos que faltan
     ),
+    // Entrega sin huella (huellero deshabilitado): mismo formato que la respuesta de `finger`.
+    dispense: v.optional(vFingerResult),
     commands: v.array(
       v.object({
         id: v.id("deviceCommands"),
@@ -120,8 +132,21 @@ export const poll = mutation({
       .take(3);
     for (const c of pending) await ctx.db.patch("deviceCommands", c._id, { status: "sent", sentAt: now });
 
+    // Huellero deshabilitado: el token ya fue validado en la web, se entrega sin huella.
+    let dispense: Infer<typeof vFingerResult> | undefined;
+    if (s && s.status === "sin_huella") {
+      const p = await ctx.db.get("users", s.patientId);
+      const r = await remainingToday(ctx, s.patientId, now);
+      await ctx.db.patch("deviceSessions", s._id, { active: false, status: "listo" });
+      if (!p || !r.ok) {
+        dispense = { action: "message", lines: screen("AVISO", ...wrap(r.ok ? "Usuario no encontrado." : r.error)), beep: 3 };
+      } else {
+        dispense = await planDispense(ctx, p, r.date, [...r.doses], "sin_huella");
+      }
+    }
+
     let scr: { lines: string[]; expiresAt: number } | null = null;
-    if (s) {
+    if (s && !dispense) {
       const p = await ctx.db.get("users", s.patientId);
       const name = firstName(p?.name ?? "");
       if (s.status === "token") {
@@ -145,6 +170,7 @@ export const poll = mutation({
       m: L.minute,
       next,
       screen: scr,
+      dispense,
       commands: pending.map((c) => ({ id: c._id, kind: c.kind, module: c.module ?? 0, fingerId: c.fingerId ?? 0 })),
     };
   },
@@ -163,16 +189,6 @@ async function failCommand(ctx: MutationCtx, c: Doc<"deviceCommands">, why: stri
 // ---------------------------------------------------------------------------
 // finger: el sensor reconoció (o no) una huella
 // ---------------------------------------------------------------------------
-const vFingerResult = v.union(
-  v.object({
-    action: v.literal("dispense"),
-    dispenseId: v.id("dispenses"),
-    counts: v.array(v.number()), // pastillas por módulo [M1, M2, M3]
-    lines: vLines,
-  }),
-  v.object({ action: v.literal("message"), lines: vLines, beep: v.number() }),
-);
-
 export const finger = mutation({
   args: { key: v.string(), fingerId: v.number() },
   returns: vFingerResult,
@@ -240,7 +256,7 @@ async function planDispense(
   patient: Doc<"users">,
   date: string,
   doses: Dose[],
-  mode: "rapido" | "dia",
+  mode: "rapido" | "dia" | "sin_huella",
 ) {
   const recent = await ctx.db
     .query("dispenses")
@@ -295,7 +311,7 @@ async function planDispense(
     dispenseId,
     counts,
     lines: screen(
-      mode === "rapido" ? "MODO RAPIDO" : "DOSIS DEL DIA",
+      mode === "rapido" ? "MODO RAPIDO" : mode === "dia" ? "DOSIS DEL DIA" : "SIN HUELLA (EXCEP.)",
       name,
       `Entregando ${total} pastilla${total === 1 ? "" : "s"}`,
       missing.length ? `Sin stock: ${missing[0]}` : "",

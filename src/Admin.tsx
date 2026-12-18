@@ -339,6 +339,8 @@ function Inventory() {
 
 function Device() {
   const d = useQuery(api.tracking.deviceStatus);
+  const setOff = useMutation(api.sessions.setFingerDisabled);
+  const { flash, pending, run } = useAction();
   if (!d) return <Loading />;
   return (
     <Card title="Dispensador" right={<span className={`chip ${d.online ? "ok" : "ba"}`}>{d.online ? "Conectado" : "Desconectado"}</span>}>
@@ -364,6 +366,17 @@ function Device() {
         <span className="mut">Firmware</span>
         <span>{d.fw ?? "--"}</span>
       </div>
+      <div className="li">
+        <span className="mut">Huellero</span>
+        <span className={`chip ${d.fingerDisabled ? "ba" : "ok"}`}>{d.fingerDisabled ? "Deshabilitado" : "Habilitado"}</span>
+      </div>
+      <FlashBox flash={flash} />
+      <button className="btn w" disabled={pending} onClick={() => void run(() => setOff({ disabled: !d.fingerDisabled }))}>
+        {d.fingerDisabled ? "Volver a habilitar el huellero" : "Deshabilitar el huellero (modo excepcional)"}
+      </button>
+      {d.fingerDisabled && (
+        <p className="hint">Con el huellero deshabilitado, los pacientes reciben su dosis del día con solo el token de la OLED, sin huella.</p>
+      )}
       <p className="hint">Se considera desconectado si no responde en 1 minuto. La temperatura se actualiza cada minuto aprox.</p>
     </Card>
   );

@@ -172,6 +172,13 @@ function SessionFlow({ purpose }: { purpose: "dia" | "registro" }) {
       </div>
     );
   }
+  if (live?.status === "sin_huella") {
+    return (
+      <div className="fl ok">
+        Token correcto. Por el momento el huellero está deshabilitado: el dispensador entregará tus pastillas sin huella.
+      </div>
+    );
+  }
   if (live?.status === "enrolando") {
     return <div className="fl inf">Sigue las instrucciones de la pantalla del dispensador: coloca el dedo, retíralo y vuelve a colocarlo.</div>;
   }
@@ -197,6 +204,11 @@ function SessionFlow({ purpose }: { purpose: "dia" | "registro" }) {
         <div className="fl err">{last.message}</div>
       )}
       {session?.active && secs === 0 && session.purpose === purpose && <div className="fl err">El token expiró. Pide uno nuevo.</div>}
+      {device?.fingerDisabled && (
+        <div className="fl inf">
+          <b>Aviso:</b> por el momento el huellero está deshabilitado. Excepcionalmente, el token de 3 dígitos habilita la entrega de tus dosis sin huella.
+        </div>
+      )}
       {device && !device.online && <div className="fl err">El dispensador está desconectado en este momento.</div>}
       {startButton}
       {purpose === "dia" && <p className="hint">Se entregan todas las dosis de hoy que aún no tomaste, incluidas las de más tarde.</p>}

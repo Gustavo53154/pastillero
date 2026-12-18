@@ -82,6 +82,12 @@ Las contraseñas deben tener al menos 10 caracteres (regla de Convex Auth).
 - **Tomar dosis del día** (web): token de 3 dígitos en la OLED, vence en 120 s,
   3 intentos. Luego huella. Entrega todo lo que falta hoy. Tras entregar, la
   sesión se cierra para que pase el siguiente de la cola.
+- **Huellero deshabilitado (modo excepcional):** el admin lo activa en la pestaña
+  del dispensador. Mientras esté activo, la web avisa "por el momento el huellero
+  está deshabilitado"; "Tomar dosis del día" pide el token y, al validarlo, el
+  ESP32 recibe la entrega en el siguiente `poll` (campo `dispense`) y la hace sin
+  huella (intake con modo `sin_huella`). Los pacientes sin huella no quedan
+  bloqueados, y el registro de huella se bloquea. El modo rápido sigue igual.
 - Primer ingreso del paciente: obligatorio registrar la huella (un solo dedo)
   con el mismo flujo de token.
 - **Olvidé mi contraseña:** paciente con huella escribe su DNI y pone la huella

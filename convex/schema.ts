@@ -16,6 +16,7 @@ export const vPurpose = v.union(
 export const vSessionStatus = v.union(
   v.literal("token"), // el token se muestra en la OLED, falta escribirlo en el celular
   v.literal("esperando_huella"),
+  v.literal("sin_huella"), // huellero deshabilitado: tras el token se entrega sin huella
   v.literal("enrolando"),
   v.literal("verificado"), // recuperar: huella correcta, falta crear la clave nueva
   v.literal("listo"),
@@ -27,6 +28,7 @@ export const vMode = v.union(
   v.literal("rapido"),
   v.literal("dia"),
   v.literal("offline"),
+  v.literal("sin_huella"), // entrega excepcional con el huellero deshabilitado
 );
 
 export default defineSchema({
@@ -108,6 +110,8 @@ export default defineSchema({
     fw: v.optional(v.string()),
     fpCount: v.optional(v.number()),
     offline: v.optional(v.boolean()),
+    // El admin lo activa si el sensor de huellas falla: "Tomar dosis del día" entrega solo con el token.
+    fingerDisabled: v.optional(v.boolean()),
   }).index("by_code", ["code"]),
 
   // Sesión en el dispensador (token de 3 dígitos, registro de huella o
