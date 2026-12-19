@@ -2,14 +2,18 @@
  * TEST DE DISPENSADO — Arduino Mega 2560
  *
  * Programa aparte, solo para probar los servos y el buzzer. No usa huella,
- * WiFi ni ESP32. Cada 10 segundos entrega UNA pastilla de uno de los 3
- * módulos, respetando el stock de 7 pastillas por módulo.
+ * WiFi ni ESP32.
  *
  * Qué hace:
+ *   - Simula pacientes que reciben su dosis diaria cada 10 segundos. A cada
+ *     paciente le tocan 1, 2 o 3 pastillas, iguales o distintas (de uno o de
+ *     varios módulos). La lista está en PACIENTES, más abajo, y se edita fácil.
  *   - Cuenta 10 s. Poco antes de terminar, el buzzer suena 3 veces.
- *   - Al llegar a los 10 s entrega 1 pastilla (el servo avanza 1 posición).
- *   - Rota por los módulos 1 -> 2 -> 3 y se salta los que ya están vacíos.
- *   - Cuando los 3 están vacíos se detiene (3 pitidos largos).
+ *   - Al llegar a los 10 s entrega la dosis del paciente (el servo de cada
+ *     módulo avanza una posición por pastilla).
+ *   - Respeta el stock de 7 pastillas por módulo: si falta una pastilla de
+ *     un módulo, la entrega queda parcial y se avisa.
+ *   - Cuando los 3 módulos están vacíos se detiene (3 pitidos largos).
  *
  * Comandos por el Monitor Serie (115200 baudios, "Nueva línea"):
  *   r = reiniciar: servos a 0° y stock en 7 (cargar las pastillas a mano antes)
@@ -43,6 +47,21 @@ const unsigned long SERVO_MS = 700;      // tiempo para que el servo llegue
 
 const uint8_t BUZZER_PIN = 26;
 
+// Dosis diaria de cada paciente de prueba: pastillas de {M1, M2, M3}.
+struct Paciente {
+  const char *nombre;
+  uint8_t n[NUM_MODULOS];
+};
+const Paciente PACIENTES[] = {
+  {"Ana",    {1, 0, 0}},  // 1 pastilla
+  {"Luis",   {0, 1, 1}},  // 2 distintas
+  {"Rosa",   {0, 2, 0}},  // 2 iguales
+  {"Carlos", {1, 1, 1}},  // 3 distintas
+  {"Marta",  {0, 0, 3}},  // 3 iguales
+  {"Pedro",  {2, 1, 0}},  // 3: 2 iguales + 1 distinta
+};
+const uint8_t NUM_PACIENTES = sizeof(PACIENTES) / sizeof(PACIENTES[0]);
+
 const unsigned long PERIODO_MS = 10000;  // una pastilla cada 10 s
 const unsigned long AVISO_MS = 1000;     // los 3 pitidos empiezan 1 s antes
 const int PITIDO_ON = 150;
@@ -60,7 +79,8 @@ uint8_t pos[NUM_MODULOS] = {0, 0, 0}; // 0 = lleno, 7 = vacío
 bool oledOk = false;
 bool pausa = false;
 bool terminado = false;
-uint8_t proximo = 0;                  // siguiente módulo a probar
+uint8_t proximo = 0;                  // siguiente paciente
+uint8_t sinEntrega = 0;               // turnos seguidos sin entregar nada
 unsigned long entregaEn = 0;          // instante (millis) de la próxima entrega
 bool avisado = false;
 unsigned long pausaDesde = 0;
@@ -149,39 +169,54 @@ void moverServo(uint8_t m) {
   delay(SERVO_MS);
 }
 
-/** Elige el siguiente módulo con stock (rotando 1 -> 2 -> 3). -1 si no queda ninguno. */
-int8_t elegirModulo() {
-  for (uint8_t k = 0; k < NUM_MODULOS; k++) {
-    uint8_t m = (proximo + k) % NUM_MODULOS;
-    if (stock(m) > 0) {
-      proximo = (m + 1) % NUM_MODULOS;
-      return m;
-    }
+String textoDosis(const Paciente &p) {
+  String t = "";
+  for (uint8_t m = 0; m < NUM_MODULOS; m++) {
+    if (!p.n[m]) continue;
+    if (t.length()) t += " ";
+    t += String(p.n[m]) + "xM" + String(m + 1);
   }
-  return -1;
+  return t;
 }
 
-void entregarUna() {
-  int8_t m = elegirModulo();
-  if (m < 0) {
-    terminado = true;
-    Serial.println(F("Todos los modulos estan vacios. Carga 7 pastillas por modulo y envia 'r'."));
-    pantalla("TEST TERMINADO", "Modulos vacios", "Carga pastillas y", "envia 'r' (Serial)");
-    pitido(500, 250, 3);
-    return;
+void terminar() {
+  terminado = true;
+  Serial.println(F("Fin: no queda stock. Carga 7 pastillas por modulo y envia 'r'."));
+  pantalla("TEST TERMINADO", "Modulos vacios", "Carga pastillas y", "envia 'r' (Serial)");
+  pitido(500, 250, 3);
+}
+
+/** Entrega la dosis del siguiente paciente de la lista. */
+void entregarTurno() {
+  const Paciente &p = PACIENTES[proximo];
+  proximo = (proximo + 1) % NUM_PACIENTES;
+  uint8_t pedido = 0, dado = 0;
+  Serial.print(F("Paciente ")); Serial.print(p.nombre);
+  Serial.print(F(" - dosis: ")); Serial.println(textoDosis(p));
+  pantalla(String("PACIENTE ") + p.nombre, "Dosis: " + textoDosis(p), "Entregando...", textoStock());
+  for (uint8_t m = 0; m < NUM_MODULOS; m++) {
+    for (uint8_t k = 0; k < p.n[m]; k++) {
+      pedido++;
+      if (stock(m) == 0) {
+        Serial.print(F("  Modulo ")); Serial.print(m + 1); Serial.println(F(" vacio: falta 1 pastilla"));
+        continue;
+      }
+      pos[m]++;
+      moverServo(m);
+      guardarPos();
+      dado++;
+      Serial.print(F("  Pastilla ")); Serial.print(dado); Serial.print(F(" de modulo ")); Serial.println(m + 1);
+    }
   }
-  pos[m]++;
-  pantalla("ENTREGANDO", "Modulo " + String(m + 1), "Pastilla entregada", textoStock());
-  moverServo(m);
-  guardarPos();
-  Serial.print(F("Entregada 1 pastilla del modulo ")); Serial.println(m + 1);
+  bool completa = dado == pedido;
+  pantalla(String("PACIENTE ") + p.nombre,
+           completa ? "ENTREGA COMPLETA" : "ENTREGA PARCIAL",
+           String(dado) + " de " + String(pedido) + " pastillas", textoStock());
+  Serial.print(completa ? F("  Entrega completa: ") : F("  Entrega PARCIAL: "));
+  Serial.print(dado); Serial.print(F(" de ")); Serial.println(pedido);
   mostrarStock();
-  if (stockTotal() == 0) {
-    terminado = true;
-    Serial.println(F("Fin: los 3 modulos quedaron vacios. Carga 7 pastillas por modulo y envia 'r'."));
-    pantalla("TEST TERMINADO", "Modulos vacios", "Carga pastillas y", "envia 'r' (Serial)");
-    pitido(500, 250, 3);
-  }
+  sinEntrega = dado == 0 ? sinEntrega + 1 : 0;
+  if (stockTotal() == 0 || sinEntrega >= NUM_PACIENTES) terminar();
 }
 
 void reiniciar() {
@@ -191,6 +226,7 @@ void reiniciar() {
   }
   guardarPos();
   proximo = 0;
+  sinEntrega = 0;
   terminado = false;
   avisado = false;
   entregaEn = millis() + PERIODO_MS;
@@ -215,7 +251,7 @@ void setup() {
   }
   delay(SERVO_MS);
 
-  Serial.println(F("=== TEST DE DISPENSADO: 1 pastilla cada 10 s ==="));
+  Serial.println(F("=== TEST DE DISPENSADO: un paciente cada 10 s (1, 2 o 3 pastillas) ==="));
   Serial.println(F("Comandos: r = reiniciar (stock 7), s = stock, p = pausa"));
   mostrarStock();
   if (stockTotal() == 0) {
@@ -254,14 +290,14 @@ void loop() {
   // 3 pitidos antes de terminar los 10 s (duran ~750 ms: acaban antes de entregar)
   if (!avisado && falta <= (long)AVISO_MS) {
     avisado = true;
-    pantalla("PREPARANDO", "Entrega en 1 s", textoStock());
+    pantalla("PREPARANDO", String("Sigue: ") + PACIENTES[proximo].nombre, textoDosis(PACIENTES[proximo]), textoStock());
     pitido(PITIDO_ON, PITIDO_OFF, 3);
     return;
   }
 
   if (falta <= 0) {
     avisado = false;
-    entregarUna();
+    entregarTurno();
     entregaEn += PERIODO_MS;
     if ((long)(millis() - entregaEn) > 0) entregaEn = millis() + PERIODO_MS;
     return;
@@ -271,7 +307,7 @@ void loop() {
   if (ahora - ultimoSeg >= 1000) {
     ultimoSeg = ahora;
     int seg = (falta + 999) / 1000;
-    pantalla("TEST DISPENSADO", "Siguiente en " + String(seg) + " s", textoStock());
-    Serial.print(F("Siguiente pastilla en ")); Serial.print(seg); Serial.println(F(" s"));
+    pantalla("TEST DISPENSADO", String("Sigue: ") + PACIENTES[proximo].nombre + " en " + String(seg) + "s", textoDosis(PACIENTES[proximo]), textoStock());
+    Serial.print(F("Sigue ")); Serial.print(PACIENTES[proximo].nombre); Serial.print(F(" en ")); Serial.print(seg); Serial.println(F(" s"));
   }
 }
