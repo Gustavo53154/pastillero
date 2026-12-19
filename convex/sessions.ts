@@ -58,13 +58,10 @@ export const start = mutation({
   handler: async (ctx, { purpose }) => {
     const me = await requireRole(ctx, "paciente");
     if (me.mustChangePassword) fail("MUST_CHANGE", "Primero cambia tu contraseña.");
-    const fingerOff = !!(await getDevice(ctx))?.fingerDisabled;
     if (purpose === "dia") {
-      if (me.fingerId === undefined && !fingerOff) fail("NO_FINGER", "Primero registra tu huella.");
+      if (me.fingerId === undefined) fail("NO_FINGER", "Primero registra tu huella.");
       const r = await remainingToday(ctx, me._id);
       if (!r.ok) fail("NO_DOSES", r.error);
-    } else if (fingerOff) {
-      fail("FINGER_OFF", "El huellero está deshabilitado por el momento. No se puede registrar huellas.");
     } else if (me.fingerId !== undefined) {
       fail("HAS_FINGER", "Ya tienes una huella registrada. Si necesitas cambiarla, pide al admin que la borre.");
     }
@@ -124,14 +121,6 @@ export const submitToken = mutation({
       await ctx.db.patch("deviceSessions", s._id, { tries });
       return { ok: false, message: `Token incorrecto. Te quedan ${3 - tries} intentos.` };
     }
-    if (s.purpose === "dia" && (await getDevice(ctx))?.fingerDisabled) {
-      // Excepcional: el huellero está deshabilitado; el token habilita la entrega sin huella.
-      await ctx.db.patch("deviceSessions", s._id, {
-        status: "sin_huella",
-        expiresAt: Math.max(s.expiresAt, now + 60_000),
-      });
-      return { ok: true, message: "Token correcto. El huellero está deshabilitado: el dispensador entregará tus pastillas sin huella." };
-    }
     if (s.purpose === "dia") {
       await ctx.db.patch("deviceSessions", s._id, {
         status: "esperando_huella",
@@ -154,19 +143,6 @@ export const submitToken = mutation({
       status: "pending",
     });
     return { ok: true, message: "Token correcto. Sigue las instrucciones de la pantalla del dispensador." };
-  },
-});
-
-/** Admin: activa o desactiva el modo excepcional "sin huella" (el huellero falla). */
-export const setFingerDisabled = mutation({
-  args: { disabled: v.boolean() },
-  returns: v.null(),
-  handler: async (ctx, { disabled }) => {
-    await requireRole(ctx, "admin");
-    const d = await getDevice(ctx);
-    if (d) await ctx.db.patch("devices", d._id, { fingerDisabled: disabled });
-    else await ctx.db.insert("devices", { code: DEVICE_CODE, lastSeenAt: 0, fingerDisabled: disabled });
-    return null;
   },
 });
 

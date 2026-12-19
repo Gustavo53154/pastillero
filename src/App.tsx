@@ -29,11 +29,10 @@ const ROLE = { admin: "Administrador", medico: "Médico", paciente: "Paciente" }
 
 function Home() {
   const me = useQuery(api.users.me);
-  const device = useQuery(api.tracking.deviceStatus);
   const { signOut } = useAuthActions();
   const [account, setAccount] = useState(false);
 
-  if (me === undefined || device === undefined) return <Loading />;
+  if (me === undefined) return <Loading />;
   if (me === null) {
     return (
       <div className="card">
@@ -47,7 +46,7 @@ function Home() {
 
   let body;
   if (me.mustChangePassword) body = <InitialPassword />;
-  else if (me.role === "paciente" && !me.hasFinger && !device.fingerDisabled) body = <RegisterFinger />;
+  else if (me.role === "paciente" && !me.hasFinger) body = <RegisterFinger />;
   else if (account) body = <ChangePassword dni={me.dni} onDone={() => setAccount(false)} />;
   else if (me.role === "paciente") body = <PatientHome />;
   else if (me.role === "medico") body = <DoctorHome />;

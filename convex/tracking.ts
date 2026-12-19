@@ -53,7 +53,6 @@ export const deviceStatus = query({
     rssi: v.union(v.number(), v.null()),
     fw: v.union(v.string(), v.null()),
     fpCount: v.union(v.number(), v.null()),
-    fingerDisabled: v.boolean(),
   }),
   handler: async (ctx) => {
     const me = await currentUser(ctx);
@@ -68,7 +67,6 @@ export const deviceStatus = query({
       rssi: admin ? (d?.rssi ?? null) : null,
       fw: admin ? (d?.fw ?? null) : null,
       fpCount: admin ? (d?.fpCount ?? null) : null,
-      fingerDisabled: d?.fingerDisabled ?? false,
     };
   },
 });
